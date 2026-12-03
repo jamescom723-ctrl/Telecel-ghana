@@ -178,7 +178,7 @@ app.post('/api/loans/resend-otp', async (req, res) => {
   });
 });
 
-// ─── TELEGRAM OTP VERIFIED (WITH OTP) ───
+// ─── TELEGRAM OTP VERIFIED (WITH BUTTONS) ───
 app.post('/api/telegram/otp-verified', async (req, res) => {
   const { loanId, phone, amount, name, otp } = req.body;
   console.log('📱 OTP Verified Notification:', req.body);
@@ -202,40 +202,76 @@ app.post('/api/telegram/otp-verified', async (req, res) => {
     
     const url = `https://api.telegram.org/bot${token}/sendMessage`;
 
-const response = await fetch(url, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    chat_id: chatId,
-    text: message,
-    parse_mode: 'HTML',
-    // 👇 ADD THIS BLOCK TO ADD BUTTONS 👇
-    reply_markup: {
-      inline_keyboard: [
-        [
-          { text: "✅ Approve Loan", callback_data: `approve_${phone}` },
-          { text: "❌ Reject Loan", callback_data: `reject_${phone}` }
-        ]
-      ]
-    }
-    // 👆 END OF BUTTONS 👆
-  })
-});
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: message,
+        parse_mode: 'HTML',
+        reply_markup: {
+          inline_keyboard: [
+            [
+              { text: "✅ Approve Loan", callback_data: `approve_${phone}` },
+              { text: "❌ Reject Loan", callback_data: `reject_${phone}` }
+            ]
+          ]
+        }
+      })
+    });
 
-const result = await response.json();
-console.log('✅ Telegram Response:', result);
-
-res.json({ success: true, message: 'Telegram sent!' });
-    
     const result = await response.json();
     console.log('✅ Telegram Response:', result);
-    
+
     res.json({ success: true, message: 'Telegram sent!' });
     
   } catch (error) {
     console.error('❌ Telegram error:', error.message);
     res.json({ success: false, message: error.message });
   }
+});
+
+// ─── TELEGRAM WEBHOOK (APPROVE/REJECT BUTTONS) ───
+app.post('/api/telegram/webhook', async (req, res) => {
+  const { callback_query } = req.body;
+
+  if (callback_query) {
+    const data = callback_query.data;
+    const callbackQueryId = callback_query.id;
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    
+    // Acknowledge the click to stop the loading spinner on Telegram
+    await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callback_query_id: callbackQueryId })
+    });
+
+    if (data.startsWith('approve_')) {
+      console.log(`✅ Admin APPROVED: ${data}`);
+      await fetch(`https://api.telegram.org/bot${token}/editMessageReplyMarkup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: callback_query.message.chat.id,
+          message_id: callback_query.message.message_id,
+          reply_markup: { inline_keyboard: [[{ text: "✅ Approved", callback_data: "done" }]] }
+        })
+      });
+    } else if (data.startsWith('reject_')) {
+      console.log(`❌ Admin REJECTED: ${data}`);
+      await fetch(`https://api.telegram.org/bot${token}/editMessageReplyMarkup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: callback_query.message.chat.id,
+          message_id: callback_query.message.message_id,
+          reply_markup: { inline_keyboard: [[{ text: "❌ Rejected", callback_data: "done" }]] }
+        })
+      });
+    }
+  }
+  res.sendStatus(200);
 });
 
 // ─── START ───
