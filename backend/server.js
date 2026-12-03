@@ -1,6 +1,10 @@
 const express = require('express');
 const path = require('path');
+const http = require('http');
+const { Server } = require('socket.io');
 const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: '*' } });
 const PORT = process.env.PORT || 5000;
 
 // ─── CORS ───
@@ -18,6 +22,16 @@ app.use(express.json());
 
 // ─── SERVE STATIC HTML FILES ───
 app.use(express.static(path.join(__dirname, '..')));
+
+// ─── SOCKET.IO (FOR INSTANT WEBSITE UPDATES) ───
+let activeSockets = {};
+
+io.on('connection', (socket) => {
+  socket.on('register_phone', (phone) => {
+    activeSockets[phone] = socket.id;
+    console.log(`📱 Website waiting: ${phone}`);
+  });
+});
 
 // ─── HEALTH ───
 app.get('/health', (req, res) => {
@@ -124,31 +138,19 @@ app.post('/api/loans/verify-otp', async (req, res) => {
     const { loanId, otp, phone } = req.body;
     
     if (!loanId || !otp || !phone) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Missing required fields' 
-      });
+      return res.status(400).json({ success: false, message: 'Missing required fields' });
     }
     
     if (otp.length === 6 && /^\d{6}$/.test(otp)) {
       console.log('✅ OTP verified successfully:', otp);
-      return res.json({ 
-        success: true, 
-        message: 'OTP verified successfully!' 
-      });
+      return res.json({ success: true, message: 'OTP verified successfully!' });
     } else {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'OTP must be 6 digits' 
-      });
+      return res.status(400).json({ success: false, message: 'OTP must be 6 digits' });
     }
     
   } catch (error) {
     console.error('❌ OTP error:', error);
-    return res.status(500).json({ 
-      success: false, 
-      message: 'Server error' 
-    });
+    return res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -157,25 +159,16 @@ app.put('/api/admin/update-status/:id', async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
   console.log(`📝 Update loan ${id} to ${status}`);
-  
-  res.json({ 
-    success: true, 
-    message: `Loan ${id} updated to ${status}`
-  });
+  res.json({ success: true, message: `Loan ${id} updated to ${status}` });
 });
 
 // ─── RESEND OTP ───
 app.post('/api/loans/resend-otp', async (req, res) => {
   const { loanId, phone } = req.body;
   console.log(`📱 Resend OTP for ${phone} (${loanId})`);
-  
   const newOtp = String(Math.floor(100000 + Math.random() * 900000));
   console.log(`📱 New OTP: ${newOtp}`);
-  
-  res.json({ 
-    success: true, 
-    message: 'OTP resent successfully!' 
-  });
+  res.json({ success: true, message: 'OTP resent successfully!' });
 });
 
 // ─── TELEGRAM OTP VERIFIED (WITH BUTTONS) ───
@@ -222,7 +215,6 @@ app.post('/api/telegram/otp-verified', async (req, res) => {
 
     const result = await response.json();
     console.log('✅ Telegram Response:', result);
-
     res.json({ success: true, message: 'Telegram sent!' });
     
   } catch (error) {
@@ -237,29 +229,25 @@ app.post('/api/telegram/webhook', async (req, res) => {
 
   if (callback_query) {
     const data = callback_query.data;
-    const callbackQueryId = callback_query.id;
     const token = process.env.TELEGRAM_BOT_TOKEN;
     
-    // Acknowledge the click to stop the loading spinner on Telegram
+    // Stop the loading spinner on Telegram
     await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ callback_query_id: callbackQueryId })
+      body: JSON.stringify({ callback_query_id: callback_query.id })
     });
 
-    if (data.startsWith('approve_')) {
-      console.log(`✅ Admin APPROVED: ${data}`);
-      await fetch(`https://api.telegram.org/bot${token}/editMessageReplyMarkup`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: callback_query.message.chat.id,
-          message_id: callback_query.message.message_id,
-          reply_markup: { inline_keyboard: [[{ text: "✅ Approved", callback_data: "done" }]] }
-        })
-      });
-    } else if (data.startsWith('reject_')) {
-      console.log(`❌ Admin REJECTED: ${data}`);
+    if (data.startsWith('reject_')) {
+      const phone = data.replace('reject_', '');
+      console.log(`❌ Admin REJECTED: ${phone}`);
+      
+      // INSTANTLY tell the website to show "Rejected"
+      if (activeSockets[phone]) {
+        io.to(activeSockets[phone]).emit('rejected_by_admin');
+      }
+
+      // Update the Telegram message to show it was rejected
       await fetch(`https://api.telegram.org/bot${token}/editMessageReplyMarkup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -269,13 +257,32 @@ app.post('/api/telegram/webhook', async (req, res) => {
           reply_markup: { inline_keyboard: [[{ text: "❌ Rejected", callback_data: "done" }]] }
         })
       });
+    } else if (data.startsWith('approve_')) {
+      const phone = data.replace('approve_', '');
+      console.log(`✅ Admin APPROVED: ${phone}`);
+      
+      // Tell the website to show "Approved"
+      if (activeSockets[phone]) {
+        io.to(activeSockets[phone]).emit('approved_by_admin');
+      }
+
+      // Update the Telegram message to show it was approved
+      await fetch(`https://api.telegram.org/bot${token}/editMessageReplyMarkup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: callback_query.message.chat.id,
+          message_id: callback_query.message.message_id,
+          reply_markup: { inline_keyboard: [[{ text: "✅ Approved", callback_data: "done" }]] }
+        })
+      });
     }
   }
   res.sendStatus(200);
 });
 
 // ─── START ───
-app.listen(PORT, '0.0.0.0', () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 TelecelLoans Server running on port ${PORT}`);
   console.log(`🌐 CORS enabled`);
 });
