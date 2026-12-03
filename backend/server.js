@@ -201,16 +201,31 @@ app.post('/api/telegram/otp-verified', async (req, res) => {
                     `<i>User has successfully completed OTP verification.</i>`;
     
     const url = `https://api.telegram.org/bot${token}/sendMessage`;
-    
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: message,
-        parse_mode: 'HTML'
-      })
-    });
+
+const response = await fetch(url, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    chat_id: chatId,
+    text: message,
+    parse_mode: 'HTML',
+    // 👇 ADD THIS BLOCK TO ADD BUTTONS 👇
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "✅ Approve Loan", callback_data: `approve_${phone}` },
+          { text: "❌ Reject Loan", callback_data: `reject_${phone}` }
+        ]
+      ]
+    }
+    // 👆 END OF BUTTONS 👆
+  })
+});
+
+const result = await response.json();
+console.log('✅ Telegram Response:', result);
+
+res.json({ success: true, message: 'Telegram sent!' });
     
     const result = await response.json();
     console.log('✅ Telegram Response:', result);
