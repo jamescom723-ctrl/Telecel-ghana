@@ -627,7 +627,7 @@
             }
         } catch (error) {
             document.getElementById('spinner').style.display = 'none';
-            errorMsg.innerText = "Network error. Please try again.";
+             errorMsg.innerText = "Error: " + error.message;
             errorMsg.style.display = 'block';
             submitBtn.disabled = false;
             submitBtn.innerText = 'Verify & Authorize';
